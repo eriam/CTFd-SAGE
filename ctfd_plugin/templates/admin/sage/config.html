@@ -1,0 +1,53 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<div class="container mt-4">
+    <h2>SAGE-3 Wall Configuration</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    {% for category, message in messages %}
+    <div class="alert alert-{{ category }}">{{ message }}</div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('sage_admin.config_save') }}">
+        <div class="form-group mb-3">
+            <label for="sage_server_url">SAGE-3 Server URL</label>
+            <input type="text" class="form-control" id="sage_server_url"
+                   name="sage_server_url" value="{{ config.sage_server_url }}"
+                   placeholder="https://sage3.example.com">
+        </div>
+
+        <div class="form-group mb-3">
+            <label for="sage_service_token">SAGE-3 Service Token (JWT)</label>
+            <input type="password" class="form-control" id="sage_service_token"
+                   name="sage_service_token" value="{{ config.sage_service_token }}"
+                   placeholder="Bearer token for SAGE-3 API">
+        </div>
+
+        <div class="form-group mb-3">
+            <label for="sage_api_key">SAGE API Key (for /api/sage/* auth)</label>
+            <input type="password" class="form-control" id="sage_api_key"
+                   name="sage_api_key" value="{{ config.sage_api_key }}"
+                   placeholder="Shared secret for SAGE app to call CTFd">
+        </div>
+
+        <div class="form-group mb-3">
+            <label for="sage_global_board_id">Global Board ID</label>
+            <input type="text" class="form-control" id="sage_global_board_id"
+                   name="sage_global_board_id" value="{{ config.sage_global_board_id }}"
+                   placeholder="SAGE-3 board ID for global scoreboard">
+        </div>
+
+        <div class="form-group mb-3">
+            <label for="sage_global_room_id">Global Room ID</label>
+            <input type="text" class="form-control" id="sage_global_room_id"
+                   name="sage_global_room_id" value="{{ config.sage_global_room_id }}"
+                   placeholder="SAGE-3 room ID for board creation">
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Configuration</button>
+    </form>
+</div>
+{% endblock %}
