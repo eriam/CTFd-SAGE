@@ -1,17 +1,22 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import path from "path";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   resolve: {
-    alias: {
-      "@sage3/sageplugin": path.resolve(__dirname, "src/__mocks__/sage3plugin"),
+    alias:
+      mode === "test"
+        ? { "@sage3/sageplugin": new URL("src/__mocks__/sage3plugin.ts", import.meta.url).pathname }
+        : {},
+  },
+  build: {
+    rollupOptions: {
+      external: ["@sage3/sageplugin"],
     },
   },
   test: {
-    globals: true,
     environment: "jsdom",
-    setupFiles: [],
+    globals: true,
+    setupFiles: "./src/setupTests.ts",
   },
-});
+}));

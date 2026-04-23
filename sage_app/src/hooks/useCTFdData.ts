@@ -4,8 +4,9 @@ import type { TeamScore, TeamSolve } from "../types";
 interface CTFdDataResult {
   scores: TeamScore[];
   solves: TeamSolve[];
-  error: string | null;
+  error: boolean;        // true only after 3 consecutive failures
   loading: boolean;
+  lastUpdated: string;   // ISO timestamp of last successful fetch
 }
 
 async function fetchJson<T>(url: string, token: string): Promise<T> {
@@ -29,8 +30,9 @@ export function useCTFdData(
 ): CTFdDataResult {
   const [scores, setScores] = useState<TeamScore[]>([]);
   const [solves, setSolves] = useState<TeamSolve[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [consecutiveFailures, setConsecutiveFailures] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState('');
 
   const baseUrl = ctfdUrl.replace(/\/+$/, "");
 
@@ -50,9 +52,10 @@ export function useCTFdData(
         setSolves(solveData);
       }
 
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setConsecutiveFailures(0);
+      setLastUpdated(new Date().toISOString());
+    } catch {
+      setConsecutiveFailures(prev => prev + 1);
     } finally {
       setLoading(false);
     }
@@ -60,9 +63,9 @@ export function useCTFdData(
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, refreshInterval * 1000);
+    const interval = setInterval(fetchData, Math.max(refreshInterval, 5) * 1000);
     return () => clearInterval(interval);
   }, [fetchData, refreshInterval]);
 
-  return { scores, solves, error, loading };
+  return { scores, solves, error: consecutiveFailures >= 3, loading, lastUpdated };
 }
