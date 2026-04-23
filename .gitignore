@@ -9,3 +9,4 @@ node_modules/
 sage_app/dist/
 .env
 *.zip
+.worktrees/
