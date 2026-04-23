@@ -6,13 +6,13 @@ import { SAGE3Plugin } from "@sage3/sageplugin";
 describe("useSagePlugin", () => {
   beforeEach(() => {
     // Reset to default state
-    SAGE3Plugin().setState({ ctfd_url: "http://localhost:8000", api_token: "dev-token", refresh_interval: 10, mode: "scoreboard" });
+    SAGE3Plugin().setState({ ctfd_url: "http://localhost:8000", api_token: "dev-token", refresh_interval: 10, mode: "global" });
   });
 
   it("returns default state", () => {
     const { result } = renderHook(() => useSagePlugin());
     expect(result.current.ctfd_url).toBe("http://localhost:8000");
-    expect(result.current.mode).toBe("scoreboard");
+    expect(result.current.mode).toBe("global");
   });
 
   it("reflects state updates", async () => {

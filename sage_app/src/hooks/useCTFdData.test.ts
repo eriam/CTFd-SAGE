@@ -15,7 +15,7 @@ describe("useCTFdData", () => {
     const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 60));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.scores).toEqual(mockScores);
-    expect(result.current.error).toBeNull();
+    expect(result.current.error).toBe(false);
   });
 
   it("sends X-SAGE-Token header", async () => {
@@ -27,11 +27,29 @@ describe("useCTFdData", () => {
     expect((opts.headers as Record<string, string>)["X-SAGE-Token"]).toBe("my-token");
   });
 
-  it("sets error on fetch failure", async () => {
+  it("sets error=false after fewer than 3 consecutive failures", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("network error"));
     const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 60));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.error).toBeTruthy();
+    // Only 1 failure so far — error should still be false
+    expect(result.current.error).toBe(false);
+  });
+
+  it("sets error=true after 3 consecutive failures", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("network error"));
+    // Use fast refresh interval (0.01s = 10ms) to trigger multiple failures quickly
+    const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 0.01));
+    await waitFor(() => expect(result.current.error).toBe(true), { timeout: 5000 });
+  });
+
+  it("resets error after successful fetch following failures", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("network error"));
+    const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 0.01));
+    // Wait for error to be set
+    await waitFor(() => expect(result.current.error).toBe(true), { timeout: 5000 });
+    // Now return success
+    vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => [] } as Response);
+    await waitFor(() => expect(result.current.error).toBe(false), { timeout: 5000 });
   });
 
   it("fetches team solves when teamId provided", async () => {

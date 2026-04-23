@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useSAGE3Update } from "@sage3/sageplugin";
 import { useSagePlugin } from "./hooks/useSagePlugin";
 import { useCTFdData } from "./hooks/useCTFdData";
 import { Scoreboard } from "./components/Scoreboard";
@@ -29,18 +31,27 @@ const errorStyle = {
 
 export function App() {
   const state = useSagePlugin();
-  const { scores, solves, error, loading } = useCTFdData(
+  const updateState = useSAGE3Update();
+  const { scores, solves, error, loading, lastUpdated } = useCTFdData(
     state.ctfd_url,
     state.api_token,
     state.refresh_interval,
     state.mode === "team" ? state.team_id : undefined,
   );
 
+  useEffect(() => {
+    if (lastUpdated) {
+      updateState({ last_updated: lastUpdated });
+    }
+  }, [lastUpdated]);
+
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>CTF SCOREBOARD</div>
 
-      {error && <div style={errorStyle}>{error}</div>}
+      {error && (
+        <div style={errorStyle}>Connexion CTFd indisponible — tentative de reconnexion...</div>
+      )}
 
       {loading ? (
         <div style={{ color: "#666", textAlign: "center" }}>Loading...</div>

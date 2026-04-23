@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "package": "vite build && cd dist && zip -r ../ctfd-sage-scoreboard.zip ."
+    "package": "tsc && vite build && cd dist && zip -r ../ctfd-sage-scoreboard.zip ."
   },
   "dependencies": {
     "react": "^18.3.1",

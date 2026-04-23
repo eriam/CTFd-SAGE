@@ -6,7 +6,7 @@ import { SAGE3Plugin } from "@sage3/sageplugin";
 
 describe("App", () => {
   beforeEach(() => {
-    SAGE3Plugin().setState({ ctfd_url: "http://ctfd.test", api_token: "tok", refresh_interval: 60, mode: "scoreboard" });
+    SAGE3Plugin().setState({ ctfd_url: "http://ctfd.test", api_token: "tok", refresh_interval: 60, mode: "global" });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [] }));
   });
   afterEach(() => { vi.restoreAllMocks(); });
@@ -16,10 +16,23 @@ describe("App", () => {
     expect(screen.getByText(/scoreboard/i)).toBeDefined();
   });
 
-  it("shows error message on fetch failure", async () => {
+  it("shows error banner after 3 consecutive failures", async () => {
+    // Set very fast refresh to trigger failures quickly
+    SAGE3Plugin().setState({
+      ctfd_url: "http://ctfd.test", api_token: "tok",
+      refresh_interval: 0.01, mode: "global"
+    });
     vi.mocked(fetch).mockRejectedValue(new Error("network"));
-    await act(async () => { render(<App />); });
-    await waitFor(() => expect(screen.queryByText(/network/i)).toBeDefined());
+
+    render(<App />);
+
+    await waitFor(
+      () => {
+        const banner = screen.queryByText(/indisponible/i);
+        expect(banner).not.toBeNull();
+      },
+      { timeout: 5000 }
+    );
   });
 
   it("shows loading initially", () => {

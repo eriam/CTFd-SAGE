@@ -10,7 +10,8 @@ const DEFAULT_STATE: ScoreboardState = {
   ctfd_url: "http://localhost:8000",
   api_token: "dev-token",
   refresh_interval: 10,
-  mode: "scoreboard",
+  last_updated: "",
+  mode: "global",
 };
 
 type StateListener = (state: ScoreboardState) => void;

@@ -2,7 +2,8 @@ export interface ScoreboardState {
   ctfd_url: string;
   api_token: string;
   refresh_interval: number;
-  mode: "scoreboard" | "team";
+  last_updated: string;
+  mode: "global" | "team";
   team_id?: number;
 }
 
