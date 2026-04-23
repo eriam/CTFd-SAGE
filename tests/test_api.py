@@ -49,6 +49,9 @@ class TestAuth:
 
 class TestScoreboard:
     def test_returns_ranked_teams(self, api_app, api_client, teams_model, challenges_model, solves_model, users_model):
+        from ctfd_plugin import api as api_mod
+        api_mod._rate_cache.clear()
+
         with api_app.app_context():
             set_config("sage_api_key", "test-api-key")
 
@@ -90,9 +93,27 @@ class TestScoreboard:
         with api_app.app_context():
             set_config("sage_api_key", "test-api-key")
 
+        from ctfd_plugin import api as api_mod
+        api_mod._rate_cache.clear()
+
         resp = api_client.get("/api/sage/scoreboard", headers=_auth_headers())
         assert resp.status_code == 200
         assert resp.get_json() == []
+
+    def test_rate_limit(self, api_app, api_client):
+        with api_app.app_context():
+            set_config("sage_api_key", "test-api-key")
+
+        from ctfd_plugin import api as api_mod
+        api_mod._rate_cache.clear()  # ensure clean state
+
+        # First request: OK
+        r1 = api_client.get("/api/sage/scoreboard", headers=_auth_headers())
+        assert r1.status_code == 200
+
+        # Immediate second request from same IP: rate limited
+        r2 = api_client.get("/api/sage/scoreboard", headers=_auth_headers())
+        assert r2.status_code == 429
 
 
 class TestTeamSolves:
@@ -144,16 +165,23 @@ class TestStatus:
         resp = api_client.get("/api/sage/status", headers=_auth_headers())
         assert resp.status_code == 200
         data = resp.get_json()
-        assert data["status"] == "unconfigured"
+        assert data["success"] is True
+        assert data["data"]["sage_connected"] is False
 
-    def test_configured(self, api_app, api_client):
+    def test_configured_reachable(self, api_app, api_client):
+        from unittest.mock import patch, MagicMock
+
         with api_app.app_context():
             set_config("sage_api_key", "test-api-key")
             set_config("sage_server_url", "https://sage.test")
             set_config("sage_service_token", "jwt-abc")
 
-        resp = api_client.get("/api/sage/status", headers=_auth_headers())
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        with patch("ctfd_plugin.api.req_lib.get", return_value=mock_resp):
+            resp = api_client.get("/api/sage/status", headers=_auth_headers())
+
         assert resp.status_code == 200
         data = resp.get_json()
-        assert data["status"] == "configured"
-        assert data["server"] == "https://sage.test"
+        assert data["success"] is True
+        assert data["data"]["sage_connected"] is True

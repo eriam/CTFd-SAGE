@@ -1,13 +1,17 @@
 """API endpoints for SAGE-3 integration."""
 
 import functools
+import time
 
+import requests as req_lib
 from flask import Blueprint, jsonify, request
 
 from CTFd.models import db
 from CTFd.utils import get_config
 
 sage_api = Blueprint("sage_api", __name__)
+
+_rate_cache: dict = {}
 
 
 def sage_token_required(f):
@@ -26,8 +30,33 @@ def sage_token_required(f):
     return decorated
 
 
+def rate_limit(min_interval: float = 5.0):
+    """Decorator that limits calls per IP to once every min_interval seconds."""
+    def decorator(f):
+        @functools.wraps(f)
+        def decorated(*args, **kwargs):
+            ip = request.remote_addr or "127.0.0.1"
+            now = time.time()
+            if now - _rate_cache.get(ip, 0) < min_interval:
+                return jsonify({"error": "Rate limit exceeded"}), 429
+            _rate_cache[ip] = now
+            return f(*args, **kwargs)
+        return decorated
+    return decorator
+
+
+@sage_api.after_request
+def add_cors(response):
+    """Add CORS header using configured SAGE server URL as origin."""
+    origin = get_config("sage_server_url", "")
+    if origin:
+        response.headers["Access-Control-Allow-Origin"] = origin
+    return response
+
+
 @sage_api.route("/scoreboard")
 @sage_token_required
+@rate_limit(min_interval=5.0)
 def scoreboard():
     """Return all teams ordered by score with rank."""
     from CTFd.models import Teams, Solves
@@ -36,7 +65,6 @@ def scoreboard():
     team_scores = []
     for team in teams:
         solve_count = Solves.query.filter_by(team_id=team.id).count()
-        # Sum challenge values for this team's solves
         from CTFd.models import Challenges
 
         solves = (
@@ -95,9 +123,14 @@ def status():
 
     client = get_sage_client()
     if client is None:
-        return jsonify({"status": "unconfigured", "server": None})
+        return jsonify({"success": True, "data": {"sage_connected": False, "boards_error": 0}})
 
-    return jsonify({
-        "status": "configured",
-        "server": client.base_url,
-    })
+    try:
+        resp = req_lib.get(f"{client.base_url}/api/info", timeout=5)
+        sage_ok = resp.status_code == 200
+    except Exception:
+        sage_ok = False
+
+    from .models import SageTeamBoard
+    errors = SageTeamBoard.query.filter_by(status="error").count()
+    return jsonify({"success": True, "data": {"sage_connected": sage_ok, "boards_error": errors}})

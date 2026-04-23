@@ -21,6 +21,13 @@ CONFIG_KEYS = [
 ]
 
 
+@sage_admin.route("/admin/sage")
+@admins_only
+def config_redirect():
+    """Redirect /admin/sage to /admin/sage/config."""
+    return redirect(url_for("sage_admin.config_view"))
+
+
 @sage_admin.route("/admin/sage/config", methods=["GET"])
 @admins_only
 def config_view():
