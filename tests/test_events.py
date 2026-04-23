@@ -25,7 +25,7 @@ class TestOnTeamCreated:
             mock_client.create_app.return_value = {"_id": "app-def"}
 
             with patch("ctfd_plugin.events.get_sage_client", return_value=mock_client):
-                on_team_created(team.id, "Alpha")
+                on_team_created(app, team.id, "Alpha")
 
             mock_client.create_board.assert_called_once_with("Team: Alpha", "room-001")
             mock_client.create_app.assert_called_once_with(
@@ -53,7 +53,7 @@ class TestOnTeamCreated:
             mock_client.create_board.side_effect = Exception("connection refused")
 
             with patch("ctfd_plugin.events.get_sage_client", return_value=mock_client):
-                on_team_created(team.id, "Beta")
+                on_team_created(app, team.id, "Beta")
 
             record = db.session.get(SageTeamBoard, team.id)
             assert record.status == "error"
@@ -62,7 +62,7 @@ class TestOnTeamCreated:
     def test_skips_when_no_client(self, app, teams_model):
         with app.app_context():
             with patch("ctfd_plugin.events.get_sage_client", return_value=None):
-                on_team_created(99, "Ghost")
+                on_team_created(app, 99, "Ghost")
 
             assert db.session.get(SageTeamBoard, 99) is None
 
@@ -74,7 +74,7 @@ class TestOnTeamCreated:
 
             mock_client = MagicMock()
             with patch("ctfd_plugin.events.get_sage_client", return_value=mock_client):
-                on_team_created(99, "NoRoom")
+                on_team_created(app, 99, "NoRoom")
 
             mock_client.create_board.assert_not_called()
 
@@ -94,7 +94,7 @@ class TestOnSolveCreated:
             mock_client.create_app.return_value = {"_id": "app-note"}
 
             with patch("ctfd_plugin.events.get_sage_client", return_value=mock_client):
-                on_solve_created(team.id, "Web Shell", "forensics", 200, "alice")
+                on_solve_created(app, team.id, "Web Shell", "forensics", 200, "alice")
 
             mock_client.create_app.assert_called_once()
             call_args = mock_client.create_app.call_args
@@ -107,7 +107,7 @@ class TestOnSolveCreated:
         with app.app_context():
             mock_client = MagicMock()
             with patch("ctfd_plugin.events.get_sage_client", return_value=mock_client):
-                on_solve_created(999, "Challenge", "cat", 100, "bob")
+                on_solve_created(app, 999, "Challenge", "cat", 100, "bob")
 
             mock_client.create_app.assert_not_called()
 
@@ -126,4 +126,4 @@ class TestOnSolveCreated:
 
             with patch("ctfd_plugin.events.get_sage_client", return_value=mock_client):
                 # Should not raise
-                on_solve_created(team.id, "Hard", "pwn", 500, "carol")
+                on_solve_created(app, team.id, "Hard", "pwn", 500, "carol")
