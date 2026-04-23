@@ -35,6 +35,11 @@ export function SAGE3Plugin() {
   };
 }
 
+export function resetMockState() {
+  _state = { ...DEFAULT_STATE };
+  _listeners.clear();
+}
+
 export function useSAGE3State(): ScoreboardState {
   const [state, setState] = useState<ScoreboardState>(() => ({ ..._state }));
 

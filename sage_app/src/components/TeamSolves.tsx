@@ -53,7 +53,7 @@ export function TeamSolves({ solves }: TeamSolvesProps) {
     <div style={styles.container} data-testid="team-solves">
       <div style={styles.title}>Recent Solves</div>
       {solves.map((solve, i) => (
-        <div key={i} style={styles.item}>
+        <div key={`${solve.challenge}-${solve.date ?? i}`} style={styles.item}>
           <div>
             <span style={styles.check}>&#10003;</span>
             <span>{solve.challenge}</span>

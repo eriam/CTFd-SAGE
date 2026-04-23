@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useSagePlugin } from "./useSagePlugin";
-import { SAGE3Plugin } from "@sage3/sageplugin";
+import { SAGE3Plugin, resetMockState } from "@sage3/sageplugin";
 
 describe("useSagePlugin", () => {
   beforeEach(() => {
-    // Reset to default state
-    SAGE3Plugin().setState({ ctfd_url: "http://localhost:8000", api_token: "dev-token", refresh_interval: 10, mode: "global" });
+    resetMockState();
   });
 
   it("returns default state", () => {

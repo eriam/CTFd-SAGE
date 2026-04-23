@@ -43,14 +43,14 @@ export function App() {
     if (lastUpdated) {
       updateState({ last_updated: lastUpdated });
     }
-  }, [lastUpdated]);
+  }, [lastUpdated, updateState]);
 
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>CTF SCOREBOARD</div>
 
       {error && (
-        <div style={errorStyle}>Connexion CTFd indisponible — tentative de reconnexion...</div>
+        <div style={errorStyle}>CTFd connection unavailable — retrying...</div>
       )}
 
       {loading ? (

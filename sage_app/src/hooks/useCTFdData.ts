@@ -63,7 +63,7 @@ export function useCTFdData(
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, refreshInterval * 1000);
+    const interval = setInterval(fetchData, Math.max(refreshInterval, 5) * 1000);
     return () => clearInterval(interval);
   }, [fetchData, refreshInterval]);
 

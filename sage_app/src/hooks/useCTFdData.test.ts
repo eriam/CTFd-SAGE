@@ -36,20 +36,34 @@ describe("useCTFdData", () => {
   });
 
   it("sets error=true after 3 consecutive failures", async () => {
+    vi.useFakeTimers();
     vi.mocked(fetch).mockRejectedValue(new Error("network error"));
-    // Use fast refresh interval (0.01s = 10ms) to trigger multiple failures quickly
-    const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 0.01));
-    await waitFor(() => expect(result.current.error).toBe(true), { timeout: 5000 });
+    // Use 5s minimum interval — advance fake timers to simulate failures
+    const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 5));
+    // First fetch fires on mount — wait for it to fail
+    await vi.waitFor(() => expect(result.current.loading).toBe(false));
+    // Advance timer to trigger 2nd and 3rd fetch failures
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.waitFor(() => expect(result.current.error).toBe(true));
+    vi.useRealTimers();
   });
 
   it("resets error after successful fetch following failures", async () => {
+    vi.useFakeTimers();
     vi.mocked(fetch).mockRejectedValue(new Error("network error"));
-    const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 0.01));
-    // Wait for error to be set
-    await waitFor(() => expect(result.current.error).toBe(true), { timeout: 5000 });
+    const { result } = renderHook(() => useCTFdData("http://ctfd.test", "token", 5));
+    // First failure
+    await vi.waitFor(() => expect(result.current.loading).toBe(false));
+    // Trigger 2nd and 3rd failures
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.waitFor(() => expect(result.current.error).toBe(true));
     // Now return success
     vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => [] } as Response);
-    await waitFor(() => expect(result.current.error).toBe(false), { timeout: 5000 });
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.waitFor(() => expect(result.current.error).toBe(false));
+    vi.useRealTimers();
   });
 
   it("fetches team solves when teamId provided", async () => {
