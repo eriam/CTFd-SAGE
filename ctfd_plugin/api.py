@@ -40,17 +40,31 @@ def rate_limit(min_interval: float = 5.0):
             if now - _rate_cache.get(ip, 0) < min_interval:
                 return jsonify({"error": "Rate limit exceeded"}), 429
             _rate_cache[ip] = now
+            # Evict entries older than 2× the interval to prevent unbounded growth
+            cutoff = now - min_interval * 2
+            stale = [k for k, v in _rate_cache.items() if v < cutoff]
+            for k in stale:
+                del _rate_cache[k]
             return f(*args, **kwargs)
         return decorated
     return decorator
 
 
+@sage_api.before_request
+def handle_preflight():
+    """Return 204 for CORS preflight OPTIONS requests."""
+    if request.method == "OPTIONS":
+        return "", 204
+
+
 @sage_api.after_request
 def add_cors(response):
-    """Add CORS header using configured SAGE server URL as origin."""
+    """Add CORS headers using configured SAGE server URL as origin."""
     origin = get_config("sage_server_url", "")
     if origin:
         response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Headers"] = "X-SAGE-Token, Content-Type"
+        response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
     return response
 
 
@@ -126,7 +140,7 @@ def status():
         return jsonify({"success": True, "data": {"sage_connected": False, "boards_error": 0}})
 
     try:
-        resp = req_lib.get(f"{client.base_url}/api/info", timeout=5)
+        resp = req_lib.get(f"{client.base_url}/api/info", timeout=(5, 10))
         sage_ok = resp.status_code == 200
     except Exception:
         sage_ok = False

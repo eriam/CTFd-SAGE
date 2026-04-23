@@ -141,5 +141,12 @@ def register_events(app):
                 )
                 t.start()
 
+    # Clear pending lists on rollback so stale items don't fire on the next
+    # successful commit (e.g. flush succeeded but the outer transaction rolled back).
+    def _after_rollback(session):
+        session._sage_pending_teams = []
+        session._sage_pending_solves = []
+
     event.listen(db.session, "after_flush", _after_flush)
     event.listen(db.session, "after_commit", _after_commit)
+    event.listen(db.session, "after_rollback", _after_rollback)

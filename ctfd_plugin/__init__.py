@@ -9,7 +9,9 @@ from .retry import RetryDaemon
 
 
 def load(app):
-    app.db.create_all()
+    from CTFd.models import db
+    with app.app_context():
+        db.create_all()
 
     app.register_blueprint(sage_api, url_prefix="/api/sage")
     app.register_blueprint(sage_admin)

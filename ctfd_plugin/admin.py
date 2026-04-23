@@ -46,3 +46,16 @@ def config_save():
 
     flash("SAGE configuration saved.", "success")
     return redirect(url_for("sage_admin.config_view"))
+
+
+@sage_admin.route("/admin/sage/retry", methods=["POST"])
+@admins_only
+def trigger_retry():
+    """Manually trigger a retry for all failed board creations."""
+    from flask import current_app
+    from .retry import RetryDaemon
+
+    worker = RetryDaemon(current_app._get_current_object())
+    worker._retry_failed()
+    flash("Retry triggered for failed board creations.", "success")
+    return redirect(url_for("sage_admin.config_view"))
