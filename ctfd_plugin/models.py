@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from CTFd.models import db
 
 
@@ -12,7 +14,7 @@ class SageTeamBoard(db.Model):
     board_id = db.Column(db.String(64), nullable=True)
     room_id = db.Column(db.String(64), nullable=True)
     status = db.Column(db.String(16), nullable=False, default="pending")
-    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
     retry_at = db.Column(db.DateTime, nullable=True)
 
     def __repr__(self):

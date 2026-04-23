@@ -1,9 +1,12 @@
 """SQLAlchemy event listeners for SAGE-3 integration.
 
 Uses after_commit to avoid calling external APIs inside open transactions.
+Calls to external APIs are dispatched in daemon threads to avoid blocking
+the request/response cycle.
 """
 
 import logging
+import threading
 from datetime import datetime, timedelta
 
 from CTFd.models import db
@@ -12,10 +15,6 @@ from .models import SageTeamBoard
 from .sage_client import get_sage_client
 
 logger = logging.getLogger(__name__)
-
-# Pending actions collected during flush, executed after commit
-_pending_team_creates = []
-_pending_solves = []
 
 
 def on_team_created(team_id, team_name):
@@ -74,7 +73,8 @@ def on_solve_created(team_id, challenge_name, category, value, solver_name):
         return
 
     try:
-        text = f"Solved: {challenge_name} ({category}) — {value}pts by {solver_name}"
+        time_str = datetime.utcnow().strftime('%H:%M')
+        text = f"✓ {challenge_name} résolu par {solver_name} à {time_str}"
         client.create_app(board_record.board_id, "Stickie", {"text": text})
         logger.info("Pushed solve notification to board %s", board_record.board_id)
     except Exception:
@@ -85,11 +85,16 @@ def _after_flush(session, flush_context):
     """Collect new Teams and Solves during flush for post-commit processing."""
     from CTFd.models import Teams, Solves
 
+    if not hasattr(session, '_sage_pending_teams'):
+        session._sage_pending_teams = []
+    if not hasattr(session, '_sage_pending_solves'):
+        session._sage_pending_solves = []
+
     for obj in session.new:
         if isinstance(obj, Teams):
-            _pending_team_creates.append((obj.id, obj.name))
+            session._sage_pending_teams.append((obj.id, obj.name))
         elif isinstance(obj, Solves):
-            _pending_solves.append({
+            session._sage_pending_solves.append({
                 "team_id": obj.team_id,
                 "challenge_id": obj.challenge_id,
                 "user_id": obj.user_id,
@@ -98,29 +103,37 @@ def _after_flush(session, flush_context):
 
 def _after_commit(session):
     """Process pending actions after successful commit."""
-    global _pending_team_creates, _pending_solves
-
-    teams = list(_pending_team_creates)
-    solves = list(_pending_solves)
-    _pending_team_creates.clear()
-    _pending_solves.clear()
+    teams = getattr(session, '_sage_pending_teams', [])
+    solves = getattr(session, '_sage_pending_solves', [])
+    session._sage_pending_teams = []
+    session._sage_pending_solves = []
 
     from CTFd.models import Challenges, Users
 
     for team_id, team_name in teams:
-        on_team_created(team_id, team_name)
+        t = threading.Thread(
+            target=on_team_created,
+            args=(team_id, team_name),
+            daemon=True,
+        )
+        t.start()
 
     for solve_info in solves:
         challenge = db.session.get(Challenges, solve_info["challenge_id"])
         user = db.session.get(Users, solve_info["user_id"])
         if challenge and user:
-            on_solve_created(
-                solve_info["team_id"],
-                challenge.name,
-                challenge.category,
-                challenge.value,
-                user.name,
+            t = threading.Thread(
+                target=on_solve_created,
+                args=(
+                    solve_info["team_id"],
+                    challenge.name,
+                    challenge.category,
+                    challenge.value,
+                    user.name,
+                ),
+                daemon=True,
             )
+            t.start()
 
 
 def register_events(app):

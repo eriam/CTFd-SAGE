@@ -100,8 +100,11 @@ class TestOnSolveCreated:
             call_args = mock_client.create_app.call_args
             assert call_args[0][0] == "board-xyz"
             assert call_args[0][1] == "Stickie"
-            assert "Web Shell" in call_args[0][2]["text"]
-            assert "200pts" in call_args[0][2]["text"]
+            text = call_args[0][2]["text"]
+            assert "Web Shell" in text
+            assert "alice" in text
+            assert "résolu par" in text
+            assert "✓" in text
 
     def test_silent_on_missing_board(self, app, teams_model):
         with app.app_context():
