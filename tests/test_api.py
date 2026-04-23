@@ -157,6 +157,22 @@ class TestTeamSolves:
         assert resp.get_json() == []
 
 
+class TestCORS:
+    def test_cors_header_present(self, api_app, api_client):
+        with api_app.app_context():
+            set_config("sage_api_key", "cors-key")
+            set_config("sage_server_url", "https://sage.example.com")
+        resp = api_client.get("/api/sage/scoreboard", headers={"X-SAGE-Token": "cors-key"})
+        assert resp.headers.get("Access-Control-Allow-Origin") == "https://sage.example.com"
+
+    def test_options_preflight(self, api_app, api_client):
+        with api_app.app_context():
+            set_config("sage_server_url", "https://sage.example.com")
+        resp = api_client.options("/api/sage/scoreboard")
+        assert resp.status_code == 204
+        assert "Access-Control-Allow-Headers" in resp.headers
+
+
 class TestStatus:
     def test_unconfigured(self, api_app, api_client):
         with api_app.app_context():
